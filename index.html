@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Calendar Event Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#4285F4',
+                        'primary-green': '#34A853',
+                        'primary-red': '#EA4335',
+                        'primary-yellow': '#FBBC05',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for better look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #d1d5db; /* gray-300 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background-color: #f3f4f6; /* gray-100 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center font-sans p-4">
+
+    <div id="app-container" class="bg-white shadow-2xl rounded-xl w-full max-w-4xl p-8 space-y-6">
+        <header class="text-center pb-4">
+            <h1 class="4xl font-extrabold text-gray-800">
+                <!-- Replaced Calendar Icon and text with the uploaded logo -->
+                <img src="uploaded:US Automation logo.jpg" 
+                     alt="U.S. Automation Access Control Systems Logo" 
+                     class="mx-auto h-auto max-h-20 max-w-full w-auto">
+            </h1>
+            <p class="text-gray-500 mt-2">Create a Calendar Event.</p>
+        </header>
+
+        <!-- Data Source Management -->
+        <h2 class="text-xl font-bold text-gray-800">Data Source Management</h2>
+        <section class="space-y-4">
+            
+            <div id="loadingMessage" class="text-center text-base font-bold p-3 bg-blue-100 text-primary-blue rounded-lg">
+                <svg class="w-5 h-5 inline mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356-2A8.962 8.962 0 0120 12c0 2.21-.89 4.2-2.34 5.66M4 12a8.962 8.962 0 002.06 5.66M18 18h-.582m-15.356 2A8.962 8.962 0 014 12c0-2.21.89-4.2 2.34-5.66"></path></svg>
+                Loading saved data...
+            </div>
+            
+            <div id="dataInputContainer" class="space-y-3 p-4 border border-gray-200 rounded-lg hidden">
+                <p class="text-sm font-medium text-gray-700">Paste or Update your **entire** spreadsheet data below:</p>
+                <textarea id="allSpreadsheetData" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition resize-none text-sm" placeholder="Paste all rows and headers here..."></textarea>
+                <p class="text-xs text-gray-500">The first column will be the Job Key. The data will be saved to your private cloud storage.</p>
+                <button id="processDataButton" class="w-full py-2 px-4 bg-primary-green hover:bg-green-600 text-white font-bold rounded-lg shadow-md transition duration-150 transform hover:scale-[1.005]">
+                    Save & Process Data
+                </button>
+            </div>
+            
+            <p id="processSuccessMessage" class="text-center text-base font-bold p-3 bg-green-100 text-primary-green rounded-lg hidden">
+                <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Data successfully saved to cloud and loaded!
+                <button id="toggleInputButton" class="ml-3 text-primary-blue hover:text-blue-700 text-sm font-semibold">
+                    (Update/Re-paste Data)
+                </button>
+            </p>
+            <p id="processErrorMessage" class="text-center text-base font-bold p-3 bg-red-100 text-primary-red rounded-lg hidden">
+                <svg class="w-5 h-5 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Error processing data. Check input format.
+            </p>
+        </section>
+
+        <hr class="border-gray-200">
+
+        <!-- Customer Checkboxes -->
+        <section class="mb-4 p-3 border border-gray-100 rounded-lg bg-gray-50 space-y-2">
+            <!-- New Customer Checkbox -->
+            <label class="flex items-center text-gray-700 cursor-pointer">
+                <input type="checkbox" id="newCustomerCheckbox" class="form-checkbox h-5 w-5 text-primary-red rounded focus:ring-primary-red transition duration-150">
+                <span class="ml-2 text-base font-bold">New Customer (Bypass Database Lookup)</span>
+            </label>
+            
+            <!-- Scott Brose Customer Checkbox -->
+            <label class="flex items-center text-gray-700 cursor-pointer">
+                <input type="checkbox" id="scottBroseCheckbox" class="form-checkbox h-5 w-5 text-primary-blue rounded focus:ring-primary-blue transition duration-150">
+                <span class="ml-2 text-base font-bold">Scott Brose Customer</span>
+            </label>
+        </section>
+
+        <!-- Create Job Event -->
+        <h2 class="text-xl font-bold text-gray-800">Create Job Event</h2>
+        <div class="grid md:grid-cols-1 gap-4">
+            <!-- Job Name Input -->
+            <section class="space-y-2">
+                <label for="jobNameKey" class="block text-sm font-medium text-gray-700">Enter Customer</label>
+                <input type="text" id="jobNameKey" list="jobSuggestions" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition text-sm" placeholder="e.g., Project-X-2025" disabled>
+                <!-- Datalist for Autocomplete -->
+                <datalist id="jobSuggestions"></datalist>
+            </section>
+
+            <!-- Address Input (Visible if New Customer is checked) -->
+            <section id="addressInputSection" class="space-y-2 hidden">
+                <label for="customerAddress" class="block text-sm font-medium text-gray-700">Address</label>
+                <input type="text" id="customerAddress" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition text-sm" placeholder="123 Main St, Anytown, USA">
+            </section>
+        </div>
+        
+        <!-- Status Messages (Conditional on New Customer Mode) -->
+        <p id="lookupStatus" class="text-sm text-center font-semibold italic text-red-500 hidden">Please process data first.</p>
+        <p id="foundDataDisplay" class="text-sm text-center font-semibold text-primary-green hidden">Data row found! You can now add an optional note below.</p>
+
+        <!-- Event Type Tags/Date/Time Section -->
+        <section class="mt-4 p-3 border border-gray-100 rounded-lg bg-gray-50">
+            <label class="block text-sm font-bold text-gray-700 mb-2">Event Type Tags</label>
+            <div class="flex space-x-6">
+                <label class="flex items-center text-gray-700 cursor-pointer">
+                    <input type="checkbox" id="appointmentCheckbox" class="form-checkbox h-5 w-5 text-primary-blue rounded focus:ring-primary-blue transition duration-150">
+                    <span class="ml-2 text-sm font-medium">Appointment</span>
+                </label>
+                <label class="flex items-center text-gray-700 cursor-pointer">
+                    <input type="checkbox" id="proposalCheckbox" class="form-checkbox h-5 w-5 text-primary-blue rounded focus:ring-primary-blue transition duration-150">
+                    <span class="ml-2 text-sm font-medium">Proposal</span>
+                </label>
+            </div>
+            
+            <!-- Date and Time Input Container - Hidden by default -->
+            <div id="dateTimeInputContainer" class="mt-4 pt-4 border-t border-gray-200 hidden">
+                <label class="block text-sm font-bold text-gray-700 mb-2">Appointment Details (Date & Time)</label>
+                <div class="flex space-x-4">
+                    <input type="date" id="eventDate" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition text-sm" disabled>
+                    <input type="time" id="eventTime" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition text-sm" disabled>
+                </div>
+            </div>
+
+        </section>
+
+        <hr class="border-gray-200">
+
+        <!-- Problem/Complaint Input -->
+        <div class="grid md:grid-cols-1 gap-4">
+            
+            <!-- Problem/Complaint Input -->
+            <section class="space-y-2">
+                <label for="complaintText" class="block text-sm font-bold text-gray-700">Customer problem or complaint</label>
+                <textarea id="complaintText" rows="2" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 focus:ring-primary-green focus:border-primary-green transition resize-none text-sm" placeholder="Describe the problem, complaint, or next steps here." disabled></textarea>
+            </section>
+        </div>
+
+        <!-- NEW: Other Notes Input -->
+        <div class="grid md:grid-cols-1 gap-4">
+            <section class="space-y-2">
+                <label for="otherNotesTextarea" class="block text-sm font-bold text-gray-700">Other Notes</label>
+                <textarea id="otherNotesTextarea" rows="2" class="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 focus:ring-primary-green focus:border-primary-green transition resize-none text-sm" placeholder="Add any additional internal or external notes here." disabled></textarea>
+            </section>
+        </div>
+        <!-- End NEW -->
+
+        <hr class="border-gray-200">
+
+
+        <!-- Generate Calendar Link -->
+        <section class="pt-4 mt-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">Generate Calendar Link</h2>
+            <div id="outputArea" class="space-y-4">
+                <button id="generateButton" disabled class="w-full py-3 px-6 bg-gray-400 text-white font-bold rounded-lg shadow-md cursor-not-allowed transition duration-150">
+                    Complete Data Management and Lookup to enable
+                </button>
+                <a id="calendarLink" target="_blank" class="hidden w-full py-3 px-6 text-center bg-primary-blue hover:bg-blue-600 text-white font-bold rounded-lg shadow-lg transition duration-150 transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-primary-blue focus:ring-opacity-50">
+                    Open Google Calendar to Create Event
+                </a>
+            </div>
+        </section>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Canvas Environment Firebase Configuration ---
+        // These variables are provided by the hosting environment for cloud persistence.
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null; 
+        
+        let db, auth, userId;
+
+        // Firestore Paths
+        const getDocRef = (uid) => doc(db, 'artifacts', appId, 'users', uid, 'job_data', 'spreadsheet_data');
+
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            setLogLevel('Debug');
+            
+            // --- DOM Elements (The same as before) ---
+            const dataInput = document.getElementById('allSpreadsheetData');
+            const processButton = document.getElementById('processDataButton');
+            const dataInputContainer = document.getElementById('dataInputContainer');
+            const loadingMessage = document.getElementById('loadingMessage');
+            const processSuccessMessage = document.getElementById('processSuccessMessage');
+            const processErrorMessage = document.getElementById('processErrorMessage');
+            const toggleInputButton = document.getElementById('toggleInputButton');
+            
+            const jobNameKeyInput = document.getElementById('jobNameKey');
+            const jobSuggestionsDatalist = document.getElementById('jobSuggestions'); 
+            const appointmentCheckbox = document.getElementById('appointmentCheckbox');
+            const proposalCheckbox = document.getElementById('proposalCheckbox');
+            const complaintTextarea = document.getElementById('complaintText');
+            const otherNotesTextarea = document.getElementById('otherNotesTextarea'); 
+            const generateButton = document.getElementById('generateButton');
+            const calendarLink = document.getElementById('calendarLink');
+            const lookupStatus = document.getElementById('lookupStatus');
+            const foundDataDisplay = document.getElementById('foundDataDisplay');
+            
+            // Date/Time elements
+            const dateTimeInputContainer = document.getElementById('dateTimeInputContainer');
+            const eventDateInput = document.getElementById('eventDate');
+            const eventTimeInput = document.getElementById('eventTime');
+
+            // Customer/Job Mode Elements
+            const newCustomerCheckbox = document.getElementById('newCustomerCheckbox');
+            const scottBroseCheckbox = document.getElementById('scottBroseCheckbox'); 
+            const addressInputSection = document.getElementById('addressInputSection');
+            const customerAddressInput = document.getElementById('customerAddress');
+
+
+            // --- State ---
+            let parsedHeaders = [];
+            let parsedAllRows = []; 
+            let parsedSelectedRow = null; 
+            let isDataProcessed = false;
+
+
+            // --- Firebase Setup ---
+            const setupFirebase = async () => {
+                try {
+                    if (Object.keys(firebaseConfig).length === 0) {
+                        throw new Error("Firebase configuration is missing.");
+                    }
+                    
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    // --- AUTHENTICATION LOGIC FOR CANVAS ENVIRONMENT ---
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    
+                    userId = auth.currentUser?.uid || crypto.randomUUID();
+                    return true;
+                } catch (error) {
+                    console.error("Firebase Initialization failed:", error);
+                    loadingMessage.textContent = `Error initializing database: ${error.message}. Please refresh or report the error.`;
+                    return false;
+                }
+            };
+            
+            // --- Data Persistence (Functions remain the same) ---
+
+            const loadDataFromFirestore = async () => {
+                if (!db || !userId) return;
+
+                const docRef = getDocRef(userId);
+                try {
+                    const docSnap = await getDoc(docRef);
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        
+                        // Deserialize JSON strings
+                        const loadedHeaders = JSON.parse(data.headersJson || '[]');
+                        const loadedRows = JSON.parse(data.rowsJson || '[]');
+
+                        if (loadedHeaders.length > 0 && loadedRows.length > 0) {
+                            parsedHeaders = loadedHeaders;
+                            parsedAllRows = loadedRows;
+                            isDataProcessed = true;
+                            
+                            loadingMessage.classList.add('hidden');
+                            processSuccessMessage.classList.remove('hidden');
+                        } else {
+                            // Data exists but is empty/invalid, prompt for manual paste
+                            loadingMessage.classList.add('hidden');
+                            dataInputContainer.classList.remove('hidden');
+                        }
+                    } else {
+                        // No data found in storage, prompt for manual paste
+                        loadingMessage.classList.add('hidden');
+                        dataInputContainer.classList.remove('hidden');
+                    }
+                } catch (error) {
+                    console.error("Error loading data from Firestore:", error);
+                    loadingMessage.textContent = "Error loading saved data. Please try pasting manually.";
+                    loadingMessage.classList.remove('hidden');
+                    dataInputContainer.classList.remove('hidden');
+                }
+            };
+
+            const saveDataToFirestore = async () => {
+                if (!db || !userId) return false;
+                
+                const docRef = getDocRef(userId);
+                try {
+                    // Serialize data to JSON strings for Firestore
+                    const dataToSave = {
+                        headersJson: JSON.stringify(parsedHeaders),
+                        rowsJson: JSON.stringify(parsedAllRows),
+                        timestamp: new Date().toISOString()
+                    };
+                    await setDoc(docRef, dataToSave);
+                    return true;
+                } catch (error) {
+                    console.error("Error saving data to Firestore:", error);
+                    return false;
+                }
+            };
+
+            // --- Parsing & State Management (Functions remain the same) ---
+
+            const detectDelimiter = (line) => {
+                if (line.includes('\t')) return '\t';
+                if (line.includes(',')) return ',';
+                return null;
+            };
+
+            const parseData = (rawData) => {
+                parsedHeaders = [];
+                parsedAllRows = [];
+                
+                const lines = rawData.trim().split('\n').filter(line => line.trim() !== '');
+                if (lines.length < 1) return false;
+                const delimiter = detectDelimiter(lines[0]);
+                if (!delimiter) return false;
+
+                const rawHeaders = lines[0].split(delimiter).map(h => h.trim());
+                parsedHeaders = rawHeaders.filter(h => h); 
+                if (parsedHeaders.length === 0) return false;
+
+                for (let i = 1; i < lines.length; i++) {
+                    const dataValues = lines[i].split(delimiter).map(v => v.trim());
+                    if (dataValues.length === parsedHeaders.length) {
+                        const dataRow = {};
+                        parsedHeaders.forEach((header, index) => {
+                            dataRow[header] = dataValues[index];
+                        });
+                        parsedAllRows.push(dataRow);
+                    }
+                }
+                
+                return parsedAllRows.length > 0;
+            };
+
+            const updateSelectors = () => {
+                const isDisabled = !isDataProcessed;
+                
+                // Job Name input is disabled ONLY if we are NOT in New Customer mode AND data is not processed
+                jobNameKeyInput.disabled = isDisabled && !newCustomerCheckbox.checked;
+                jobNameKeyInput.classList.toggle('bg-gray-100', isDisabled && !newCustomerCheckbox.checked);
+                jobNameKeyInput.placeholder = isDisabled ? "Please wait for data to load/process..." : "e.g., Project-X-2025";
+
+                jobSuggestionsDatalist.innerHTML = '';
+                if (isDataProcessed) {
+                    const lookupColumn = parsedHeaders[0];
+                    const uniqueKeys = new Set(parsedAllRows.map(row => row[lookupColumn]).filter(key => key));
+
+                    uniqueKeys.forEach(key => {
+                        const option = document.createElement('option');
+                        option.value = key;
+                        jobSuggestionsDatalist.appendChild(option);
+                    });
+                }
+            };
+            
+            const handleProcessData = async () => {
+                processSuccessMessage.classList.add('hidden');
+                processErrorMessage.classList.add('hidden');
+                
+                const rawData = dataInput.value;
+                if (parseData(rawData)) {
+                    // Data parsed successfully, now save to Firestore
+                    const success = await saveDataToFirestore();
+                    
+                    if (success) {
+                        isDataProcessed = true;
+                        dataInputContainer.classList.add('hidden');
+                        processSuccessMessage.classList.remove('hidden');
+                        
+                        updateSelectors();
+                        updateStatesAndButton();
+                        jobNameKeyInput.focus();
+                    } else {
+                        // Failed to save (but parsed locally)
+                        isDataProcessed = false;
+                        processErrorMessage.textContent = "Error: Data parsed locally, but failed to save to cloud storage.";
+                        processErrorMessage.classList.remove('hidden');
+                    }
+                } else {
+                    // Failed to parse
+                    isDataProcessed = false;
+                    processErrorMessage.textContent = "Error: Could not parse data. Ensure headers and delimiters are correct.";
+                    processErrorMessage.classList.remove('hidden');
+                    updateStatesAndButton();
+                }
+            };
+
+            const performLookup = () => {
+                const key = jobNameKeyInput.value.trim();
+                const lookupColumn = parsedHeaders.length > 0 ? parsedHeaders[0] : null; 
+                parsedSelectedRow = null;
+
+                if (isDataProcessed && key && lookupColumn) {
+                    parsedSelectedRow = parsedAllRows.find(row => 
+                        row[lookupColumn] && row[lookupColumn].toString().toLowerCase() === key.toLowerCase()
+                    );
+                }
+            };
+            
+            const updateStatesAndButton = () => {
+                const isNewCustomer = newCustomerCheckbox.checked;
+                
+                // --- 1. Control Visibility, Input States, and Data Lookup ---
+                
+                // If New Customer, bypass lookup, enable Job Name, show Address, and pretend data is "found"
+                if (isNewCustomer) {
+                    parsedSelectedRow = {}; // Empty object means we bypass database look up but treat it as "ready"
+                    jobNameKeyInput.disabled = false;
+                    jobNameKeyInput.classList.remove('bg-gray-100');
+                    addressInputSection.classList.remove('hidden');
+                } else {
+                    // Normal Database Lookup Mode
+                    performLookup(); // Perform the lookup based on input value
+                    jobNameKeyInput.disabled = !isDataProcessed;
+                    jobNameKeyInput.classList.toggle('bg-gray-100', !isDataProcessed);
+                    addressInputSection.classList.add('hidden');
+                }
+                
+                const dataFound = parsedSelectedRow !== null; // True in New Customer mode, or if DB lookup succeeds
+                const lookupColumn = parsedHeaders.length > 0 ? parsedHeaders[0] : 'N/A';
+                
+                // 2. Control Appointment Date/Time
+                const isAppointment = appointmentCheckbox.checked;
+                dateTimeInputContainer.classList.toggle('hidden', !isAppointment);
+                eventDateInput.disabled = !isAppointment;
+                eventTimeInput.disabled = !isAppointment;
+                if (!isAppointment) {
+                    eventDateInput.value = '';
+                    eventTimeInput.value = '';
+                }
+
+
+                // 3. Update status messages & Determine readiness
+                const isCustomerKeyEntered = jobNameKeyInput.value.trim().length > 0;
+                const complaint = complaintTextarea.value.trim(); // Get the complaint text
+                
+                // Readiness now requires Customer Key, Data Found, AND Complaint Text
+                const isReady = dataFound && isCustomerKeyEntered && complaint.length > 0; // MODIFIED: Added check for complaint field
+                
+                lookupStatus.classList.add('hidden'); // Hide DB status by default
+                foundDataDisplay.classList.add('hidden'); // Hide Found status by default
+
+                if (isNewCustomer) {
+                    foundDataDisplay.textContent = 'New Customer mode activated. Enter details below.';
+                    foundDataDisplay.classList.remove('hidden');
+                } else if (!isDataProcessed) {
+                    lookupStatus.textContent = "Please process data in Data Source Management first.";
+                    lookupStatus.classList.remove('hidden');
+                } else if (!isCustomerKeyEntered) {
+                    lookupStatus.textContent = `Enter the Customer or Job Key to search in the first column: "${lookupColumn}".`;
+                    lookupStatus.classList.remove('hidden');
+                } else if (!dataFound) {
+                    lookupStatus.textContent = `Key "${jobNameKeyInput.value}" not found in column "${lookupColumn}".`;
+                    lookupStatus.classList.remove('hidden');
+                } else if (dataFound) {
+                    foundDataDisplay.textContent = `Data row found! You can now add an optional note below.`;
+                    foundDataDisplay.classList.remove('hidden');
+                }
+
+                
+                // 4. Control Optional Note inputs 
+                complaintTextarea.disabled = !dataFound || !isCustomerKeyEntered; // Only enable if customer is selected/new mode is on
+                complaintTextarea.classList.toggle('bg-gray-100', !complaintTextarea.disabled);
+                
+                otherNotesTextarea.disabled = !dataFound || !isCustomerKeyEntered; // Only enable if customer is selected/new mode is on
+                otherNotesTextarea.classList.toggle('bg-gray-100', !otherNotesTextarea.disabled);
+                
+                // 5. Control Generate Button/Link
+                if (isReady) { 
+                    generateButton.classList.add('hidden');
+                    calendarLink.classList.remove('hidden');
+                    calendarLink.href = generateEventURL();
+                } else {
+                    generateButton.classList.remove('hidden');
+                    
+                    if (!isDataProcessed && !isNewCustomer) {
+                        generateButton.textContent = 'Complete Data Management and Lookup to enable';
+                    } else if (!isCustomerKeyEntered) {
+                        generateButton.textContent = 'Enter Customer Name';
+                    } else if (!dataFound) {
+                        generateButton.textContent = 'Data Not Found. Check Customer Key.';
+                    } else if (complaint.length === 0) { // Specific check for the new requirement
+                        generateButton.textContent = 'Enter Customer problem or complaint to enable';
+                    }
+                    else {
+                        generateButton.textContent = 'Data Not Found. Check Customer Key.'; // Fallback
+                    }
+                    calendarLink.classList.add('hidden');
+                }
+            };
+            
+            // Helper function for YYYYMMDDTHHMMSS format (Local Time)
+            const formatForGoogleCalendar = (date) => {
+                const Y = date.getFullYear();
+                const M = String(date.getMonth() + 1).padStart(2, '0');
+                const D = String(date.getDate()).padStart(2, '0');
+                const h = String(date.getHours()).padStart(2, '0');
+                const m = String(date.getMinutes()).padStart(2, '0');
+                const s = String(date.getSeconds()).padStart(2, '0');
+                return `${Y}${M}${D}T${h}${m}${s}`;
+            };
+            
+            // Helper function to convert 24-hour time (HH:MM) to 12-hour time (H:MM AM/PM)
+            const formatTime12Hour = (time24h) => {
+                if (!time24h) return '';
+                const [hourStr, minuteStr] = time24h.split(':');
+                let hour = parseInt(hourStr, 10);
+                const minute = minuteStr;
+                const ampm = hour >= 12 ? 'PM' : 'AM';
+                hour = hour % 12;
+                hour = hour ? hour : 12; // the hour '0' should be '12'
+                return `${hour}:${minute} ${ampm}`;
+            };
+
+
+            const generateEventURL = () => {
+                const complaint = complaintTextarea.value.trim();
+                const otherNotes = otherNotesTextarea.value.trim(); 
+                const selectedRow = parsedSelectedRow; 
+                const isAppointment = appointmentCheckbox.checked;
+                const timeValue = eventTimeInput.value;
+                const isProposal = proposalCheckbox.checked;
+                
+                // Customer/Job Mode fields
+                const isNewCustomer = newCustomerCheckbox.checked;
+                const isScottBroseCustomer = scottBroseCheckbox.checked; 
+                const customerAddress = customerAddressInput.value.trim();
+
+                if (!jobNameKeyInput.value.trim()) {
+                    return '#';
+                }
+
+                let eventTitle = jobNameKeyInput.value.trim();
+                let titleSuffix = '';
+                
+                // --- TITLE MODIFICATION: Add (New Customer) and (SB) if checked ---
+                if (isNewCustomer) {
+                    titleSuffix += ' (New Customer)';
+                }
+                
+                if (isScottBroseCustomer) { 
+                    titleSuffix += ' (SB)';
+                }
+
+                eventTitle += titleSuffix;
+                // ------------------------------------------------------------------
+                
+                // --- LOGIC FOR CHECKBOXES (Prefix) ---
+                let prefix = [];
+                if (isAppointment) {
+                    let appointmentTag = 'Appointment';
+                    if (timeValue) {
+                        const formattedTime = formatTime12Hour(timeValue);
+                        appointmentTag = `Appointment ${formattedTime}`;
+                    }
+                    prefix.push(appointmentTag);
+                }
+                
+                if (isProposal) {
+                    prefix.push('Proposal');
+                }
+
+                if (prefix.length > 0) {
+                    eventTitle = `[${prefix.join(' | ')}] ${eventTitle}`;
+                }
+                // ---------------------------
+                
+                // --- Description (Body) ---
+                let description = '';
+                
+                // 1. New Customer Address (if applicable)
+                if (isNewCustomer && customerAddress) {
+                    description += '--- Address ---\n';
+                    description += customerAddress;
+                    description += '\n\n';
+                }
+                
+                // 2. Job Details from Spreadsheet (if not a new customer)
+                if (!isNewCustomer && selectedRow) {
+                    description += '--- Job Details from Spreadsheet ---\n';
+                    for (const [key, value] of Object.entries(selectedRow)) {
+                        description += `${key}: ${value}\n`;
+                    }
+                    description += '\n'; 
+                }
+                
+                // 3. Customer problem or complaint/Note (MANDATORY FIELD)
+                if (complaint) {
+                    description += '--- Customer problem or complaint ---\n';
+                    description += complaint;
+                    description += '\n\n'; // Ensure separation for the next section
+                }
+                
+                // 4. Other Notes (OPTIONAL FIELD)
+                if (otherNotes) {
+                    description += '--- Other Notes ---\n';
+                    description += otherNotes;
+                }
+                // ---------------------------
+                
+                const baseUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE';
+                const titleParam = `text=${encodeURIComponent(eventTitle)}`;
+                const descriptionParam = `details=${encodeURIComponent(description)}`;
+
+                let datesParam = '';
+                const dateValue = eventDateInput.value;
+
+                if (isAppointment && dateValue) {
+                    
+                    const dateParts = dateValue.split('-'); // [YYYY, MM, DD]
+                    const year = parseInt(dateParts[0], 10);
+                    const month = parseInt(dateParts[1], 10); // 1-indexed
+                    const day = parseInt(dateParts[2], 10);
+
+                    if (timeValue) {
+                        // Full Date and Time (Local Time/Floating Time)
+                        const timeParts = timeValue.split(':'); // [HH, MM]
+                        const hour = parseInt(timeParts[0], 10);
+                        const minute = parseInt(timeParts[1], 10);
+                        
+                        // Create Date objects using local time zone
+                        const startDate = new Date(year, month - 1, day, hour, minute, 0);
+                        const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // 1 hour later
+
+                        const startString = formatForGoogleCalendar(startDate);
+                        const endString = formatForGoogleCalendar(endDate);
+                        
+                        datesParam = `dates=${startString}/${endString}`;
+
+                    } else {
+                        // All-Day Event (YYYYMMDD/YYYYMMDD)
+                        const startDay = `${dateParts[0]}${dateParts[1]}${dateParts[2]}`;
+                        
+                        // End date is exclusive, so it is the day after the start day.
+                        const nextDay = new Date(year, month - 1, day + 1); 
+                        
+                        const Y_end = nextDay.getFullYear();
+                        const M_end = String(nextDay.getMonth() + 1).padStart(2, '0');
+                        const D_end = String(nextDay.getDate()).padStart(2, '0');
+                        const endDay = `${Y_end}${M_end}${D_end}`;
+                        
+                        datesParam = `dates=${startDay}/${endDay}`;
+                    }
+                }
+
+                const allParams = [titleParam, descriptionParam];
+                if (datesParam) {
+                    allParams.push(datesParam);
+                }
+
+                const params = allParams.join('&');
+                return `${baseUrl}&${params}`;
+            };
+
+
+            // --- Event Listeners ---
+
+            processButton.addEventListener('click', handleProcessData);
+            jobNameKeyInput.addEventListener('input', updateStatesAndButton);
+            appointmentCheckbox.addEventListener('change', updateStatesAndButton);
+            proposalCheckbox.addEventListener('change', updateStatesAndButton);
+            complaintTextarea.addEventListener('input', updateStatesAndButton);
+            otherNotesTextarea.addEventListener('input', updateStatesAndButton); 
+            eventDateInput.addEventListener('input', updateStatesAndButton); 
+            eventTimeInput.addEventListener('input', updateStatesAndButton); 
+            newCustomerCheckbox.addEventListener('change', updateStatesAndButton); 
+            scottBroseCheckbox.addEventListener('change', updateStatesAndButton); 
+            customerAddressInput.addEventListener('input', updateStatesAndButton); 
+            
+            // Toggles the visibility of the data input area
+            toggleInputButton.addEventListener('click', () => {
+                dataInputContainer.classList.toggle('hidden');
+                processSuccessMessage.classList.add('hidden');
+            });
+
+
+            // --- Initial Load ---
+            if (await setupFirebase()) {
+                await loadDataFromFirestore();
+            }
+
+            // Optional: Auto-fill mock data for first-time use demonstration
+            if (!isDataProcessed) {
+                dataInput.value = "Job ID\tClient Name\tIssue Summary\tReported Date\tPriority\n" +
+                                "P-987\tAcme Corp.\tPayment Gateway Down\t2025-10-21\tHigh\n" +
+                                "B-102\tBeta Solutions\tServer Migration\t2025-10-22\tMedium\n" +
+                                "G-305\tGamma Industries\tFeature Request\t2025-10-23\tLow";
+            }
+            
+            updateSelectors();
+            updateStatesAndButton();
+        });
+    </script>
+</body>
+</html>
